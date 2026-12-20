@@ -1,0 +1,27 @@
+name: keep-supabase-alive
+
+# Supabase 無料プランの「しばらく使わないと自動停止」を防ぐため、
+# 3日に1回、支出テーブルを1件だけ読み取ります（データは変更しません）。
+on:
+  schedule:
+    - cron: '17 3 */3 * *'   # 3日に1回（日本時間 12:17 頃）
+  workflow_dispatch:          # Actions タブから手動実行できるようにする
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Query Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "Secrets (SUPABASE_URL / SUPABASE_KEY) が未設定です"
+            exit 1
+          fi
+          code=$(curl -s -o /dev/null -w '%{http_code}' \
+            "${SUPABASE_URL%/}/rest/v1/expenses?select=id&limit=1" \
+            -H "apikey: $SUPABASE_KEY")
+          echo "status: $code"
+          test "$code" = "200"
